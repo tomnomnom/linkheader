@@ -75,20 +75,22 @@ func (l Links) String() string {
 }
 
 // Parse parses a raw Link header in the form:
-//   <url>; rel="foo", <url>; rel="bar"; wat="dis"
+//
+//	<url>; rel="foo", <url>; rel="bar"; wat="dis"
+//
 // returning a slice of Link structs
 func Parse(raw string) Links {
 	var links Links
 
 	// One chunk: <url>; rel="foo"
-	for _, chunk := range strings.Split(raw, ",") {
+	for _, chunk := range splitOutside(raw, ',') {
 
 		link := Link{URL: "", Rel: "", Params: make(map[string]string)}
 
 		// Figure out what each piece of the chunk is
-		for _, piece := range strings.Split(chunk, ";") {
+		for _, piece := range splitOutside(chunk, ';') {
 
-			piece = strings.Trim(piece, " ")
+			piece = strings.TrimSpace(piece)
 			if piece == "" {
 				continue
 			}
@@ -148,4 +150,35 @@ func parseParam(raw string) (key, val string) {
 
 	return key, val
 
+}
+
+// splitOutside splits s on sep, ignoring separators that appear inside
+// <...> or inside a double-quoted string (honouring backslash escapes).
+func splitOutside(s string, sep byte) []string {
+	var parts []string
+	start := 0
+	inURL, inQuote := false, false
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case inQuote:
+			if c == '\\' {
+				i++
+			} else if c == '"' {
+				inQuote = false
+			}
+		case inURL:
+			if c == '>' {
+				inURL = false
+			}
+		case c == '"':
+			inQuote = true
+		case c == '<':
+			inURL = true
+		case c == sep:
+			parts = append(parts, s[start:i])
+			start = i + 1
+		}
+	}
+	return append(parts, s[start:])
 }
