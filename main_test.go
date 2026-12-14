@@ -171,3 +171,16 @@ func BenchmarkParse(b *testing.B) {
 		_ = Parse(header)
 	}
 }
+
+func TestParseDelimitersAndWhitespace(t *testing.T) {
+	links := Parse("<https://x.test/a?ids=1,2;3>; rel=\"next\"; title=\"a, b; c\",\n\t<https://x.test/b>;\trel=\"last\"")
+	if len(links) != 2 {
+		t.Fatalf("want 2 links, got %d: %#v", len(links), links)
+	}
+	if links[0].URL != "https://x.test/a?ids=1,2;3" || links[0].Rel != "next" || links[0].Params["title"] != "a, b; c" {
+		t.Errorf("bad first link: %#v", links[0])
+	}
+	if links[1].URL != "https://x.test/b" || links[1].Rel != "last" {
+		t.Errorf("bad second link: %#v", links[1])
+	}
+}
